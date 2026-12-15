@@ -88,8 +88,19 @@ function b64ToBlob(b64: string): { blob: Blob | null; filename: string } {
   } catch { return { blob: null, filename: 'product.png' } }
 }
 
+async function extractB64(item: any): Promise<{ b64: string; revisedPrompt?: string }> {
+  if (item?.b64_json) return { b64: item.b64_json, revisedPrompt: item.revised_prompt }
+  if (item?.url) {
+    const r = await fetch(item.url)
+    if (!r.ok) throw new Error('AI provider returned an image URL that could not be downloaded.')
+    const buf = Buffer.from(await r.arrayBuffer())
+    return { b64: buf.toString('base64'), revisedPrompt: item.revised_prompt }
+  }
+  throw new Error('AI provider returned no image.')
+}
+
 function modelNotFound(message: string): boolean {
-  return /does not exist/i.test(message) || /model .* not (found|available)/i.test(message)
+  return /does not exist/i.test(message) || /model .* not (found|available)/i.test(message) || /(unknown|invalid) model/i.test(message)
 }
 
 export default async function handler(req: any, res: any) {
@@ -139,10 +150,11 @@ export default async function handler(req: any, res: any) {
   } catch { /* limit check failure must not block generation silently — continue */ }
 
   async function callGenerations(m: string, sizeApi: string): Promise<{ b64: string; revisedPrompt?: string }> {
-    // gpt-image-1 always returns base64 and rejects a response_format param;
-    // DALL-E models need response_format: 'b64_json' to return base64.
+    // Never send response_format: gpt-image models reject it, and DALL-E 3
+    // rejects it now too ("Unknown parameter: 'response_format'"). Without
+    // it, gpt-image returns base64 and DALL-E returns a URL — extractB64
+    // handles both.
     const payload: Record<string, unknown> = { model: m, prompt, size: sizeApi, n: 1 }
-    if (m !== 'gpt-image-1') payload.response_format = 'b64_json'
     const r = await fetch(`${imageBase}/images/generations`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
@@ -150,9 +162,7 @@ export default async function handler(req: any, res: any) {
     })
     if (!r.ok) { const t = await r.text(); throw new Error(`AI provider returned an error (${r.status}). ${t.slice(0, 300)}`) }
     const j: any = await r.json()
-    const item = j?.data?.[0]
-    if (!item?.b64_json) throw new Error('AI provider returned no image.')
-    return { b64: item.b64_json, revisedPrompt: item.revised_prompt }
+    return extractB64(j?.data?.[0])
   }
 
   async function callEdits(m: string, sizeApi: string, inputB64: string, editPrompt: string): Promise<{ b64: string; revisedPrompt?: string }> {
@@ -164,13 +174,10 @@ export default async function handler(req: any, res: any) {
     form.append('model', m)
     form.append('size', sizeApi)
     form.append('n', '1')
-    if (m !== 'gpt-image-1') form.append('response_format', 'b64_json')
     const r = await fetch(`${imageBase}/images/edits`, { method: 'POST', headers: { Authorization: `Bearer ${apiKey}` }, body: form })
     if (!r.ok) { const t = await r.text(); throw new Error(`AI provider returned an error (${r.status}). ${t.slice(0, 300)}`) }
     const j: any = await r.json()
-    const item = j?.data?.[0]
-    if (!item?.b64_json) throw new Error('AI provider returned no image.')
-    return { b64: item.b64_json, revisedPrompt: item.revised_prompt }
+    return extractB64(j?.data?.[0])
   }
 
   async function generateOnce(): Promise<{ b64: string; revisedPrompt?: string; modelUsed: string; actualSize: string; fallbackNote?: string }> {
