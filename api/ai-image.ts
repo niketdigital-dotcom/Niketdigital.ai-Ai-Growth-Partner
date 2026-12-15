@@ -114,7 +114,7 @@ export default async function handler(req: any, res: any) {
   const apiKey = process.env.IMAGE_API_KEY || process.env.AI_API_KEY
   if (!apiKey) return res.status(503).json({ error: 'AI image generation is not configured yet: IMAGE_API_KEY (or AI_API_KEY) is missing on the server. Add it in Vercel Environment Variables (never in frontend code or GitHub), then redeploy. No image was generated.' })
   const imageBase = (process.env.IMAGE_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '')
-  const model = process.env.IMAGE_MODEL || 'gpt-image-1'
+  const model = process.env.IMAGE_MODEL || 'gpt-image-2.6-flare'
   const platform = PLATFORMS[body.platform] ? String(body.platform) : 'facebook'
   const style = STYLES[body.style] ? String(body.style) : 'professional'
   const sizeKey = SIZES[body.size] ? String(body.size) : 'square'
@@ -195,15 +195,21 @@ export default async function handler(req: any, res: any) {
     } catch (e: any) {
       const msg = e?.message || ''
       if (!modelNotFound(msg)) throw e
-      // Primary model is not available on this key — fall back automatically.
-      if (inputImage) {
-        if (model === 'dall-e-2') throw e
-        const r = await callEdits('dall-e-2', '1024x1024', inputImage, editPrompt)
-        return { ...r, modelUsed: 'dall-e-2', actualSize: '1024x1024', fallbackNote: `The model ${model} is not available on your OpenAI key, so this photo edit was made with DALL-E 2 at 1024 × 1024.` }
+      // Primary model is not available on this key (retired by OpenAI or not
+      // enabled) — try the other current GPT Image models in order. DALL-E
+      // and gpt-image-1.x were shut down in 2026, so they are not fallbacks.
+      const fallbacks = ['gpt-image-2.5-flare', 'gpt-image-2'].filter(m => m !== model)
+      let lastError: any = e
+      for (const fb of fallbacks) {
+        try {
+          const r = inputImage ? await callEdits(fb, size.api, inputImage, editPrompt) : await callGenerations(fb, size.api)
+          return { ...r, modelUsed: fb, actualSize: size.api, fallbackNote: `The model ${model} is not available on your OpenAI key, so this image was made with ${fb} instead.` }
+        } catch (e2: any) {
+          lastError = e2
+          if (!modelNotFound(e2?.message || '')) throw e2
+        }
       }
-      if (model === 'dall-e-3') throw e
-      const r = await callGenerations('dall-e-3', DALLE3_SIZES[sizeKey])
-      return { ...r, modelUsed: 'dall-e-3', actualSize: DALLE3_SIZES[sizeKey], fallbackNote: `The model ${model} is not available on your OpenAI key, so this image was made with DALL-E 3 instead. To use ${model}, verify your organization at platform.openai.com.` }
+      throw lastError
     }
   }
 
@@ -226,6 +232,8 @@ export default async function handler(req: any, res: any) {
       note: `Generated at ${first.actualSize} (closest supported size to ${size.label}).${fallbackNote ? ` ${fallbackNote}` : ''}`,
     })
   } catch (e: any) {
-    return res.status(502).json({ error: `Image generation failed: ${e?.message || 'unknown error'}` })
+    const em = e?.message || 'unknown error'
+    if (/verif/i.test(em)) return res.status(502).json({ error: 'OpenAI needs your organization verified before it will generate images. Go to platform.openai.com → Settings → Organization → Verify, complete the ID check, then try again. No image was generated.' })
+    return res.status(502).json({ error: `Image generation failed: ${em}` })
   }
 }
