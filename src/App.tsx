@@ -99,7 +99,7 @@ type Lead = { id: string; name: string; email: string; phone: string; source: st
 type Order = { id: string; business_name: string; industry: string; design_style: string; status: string; created_at?: string }
 
 const NAV: { id: View; label: string }[] = [
-  { id: 'dashboard', label: 'Dashboard' }, { id: 'website', label: 'Website Development' },
+  { id: 'dashboard', label: 'Dashboard' }, { id: 'onboarding', label: 'Business Profile' }, { id: 'website', label: 'Website Development' },
   { id: 'ai', label: 'AI Marketing Assistant' }, { id: 'creative', label: 'AI Ad Creative Studio' }, { id: 'meta', label: 'Facebook & Instagram Ads' },
   { id: 'google', label: 'Google Ads' }, { id: 'campaigns', label: 'Campaigns' },
   { id: 'crm', label: 'Lead CRM' }, { id: 'analytics', label: 'Analytics & Reports' },
@@ -154,7 +154,7 @@ function SiteFooter({ go, openIndustry }: { go: (v: View) => void; openIndustry:
       <div><p className="text-lg font-black text-white">NiketDigital<span className="text-orange-500">.ai</span></p><p className="mt-2 text-sm text-slate-400">Your AI-Powered Business Growth Partner.</p><p className="mt-2 text-sm text-slate-400">Websites, AI marketing, Meta &amp; Google Ads drafts, and a lead CRM — built for US roofing, remodeling, construction and pest control businesses.</p><p className="mt-3 text-sm text-slate-400">Vadodara, Gujarat, India</p><p className="mt-1 text-sm"><a className="text-slate-300 hover:text-white" href="mailto:niketdigital@gmail.com">niketdigital@gmail.com</a></p><p className="mt-1 text-sm"><a className="text-slate-300 hover:text-white" href="https://wa.me/918141402701" target="_blank" rel="noreferrer">WhatsApp: +91 81414 02701</a></p></div>
       <div><p className="font-bold text-white">Company</p><div className="mt-2"><button className={link} onClick={() => go('landing')}>Home</button><button className={link} onClick={() => go('about')}>About Us</button><button className={link} onClick={() => go('contact')}>Contact Us</button><button className={link} onClick={() => go('auth')}>Sign in</button><button className={link} onClick={() => go('auth')}>Get started</button></div></div>
       <div><p className="font-bold text-white">Industries</p><div className="mt-2">{INDUSTRIES.map(i => <button key={i} className={link} onClick={() => openIndustry(i)}>{i}</button>)}</div><p className="mt-4 font-bold text-white">Services</p><div className="mt-2">{ALL_SERVICES.slice(0, 5).map(sv => <button key={sv.title} className={link} onClick={() => go('landing')}>{sv.title}</button>)}</div></div>
-      <div><p className="font-bold text-white">Legal</p><div className="mt-2"><button className={link} onClick={() => go('privacy')}>Privacy Policy</button><button className={link} onClick={() => go('terms')}>Terms of Service</button><button className={link} onClick={() => go('billing')}>Pricing — from $49/mo</button></div><p className="mt-4 text-sm text-slate-400">Questions? Sign in and raise a ticket in the Support Center inside the app.</p></div>
+      <div><p className="font-bold text-white">Legal</p><div className="mt-2"><button className={link} onClick={() => go('privacy')}>Privacy Policy</button><button className={link} onClick={() => go('terms')}>Terms of Service</button><button className={link} onClick={() => go('billing')}>Pricing — from $59/mo</button></div><p className="mt-4 text-sm text-slate-400">Questions? Sign in and raise a ticket in the Support Center inside the app.</p></div>
     </div>
     <p className="mx-auto mt-8 max-w-6xl border-t border-white/10 pt-4 text-center text-xs text-slate-500">© 2026 NiketDigital.ai — Built for US roofing, remodeling, construction &amp; pest control businesses.</p>
   </footer>
@@ -191,11 +191,12 @@ export default function App() {
     return () => sub.subscription.unsubscribe()
   }, [])
 
-  useEffect(() => { if (user) loadData() }, [user]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (user) loadData() }, [user])
+  useEffect(() => { window.scrollTo(0, 0) }, [view]) // eslint-disable-line react-hooks/exhaustive-deps
   async function loadData() {
     if (!user) return
     const { data: b } = await supabase.from('businesses').select('*').eq('owner_id', user.id).maybeSingle()
-    if (b) setBusiness({ business_name: b.business_name || '', industry: b.industry || 'Roofing', business_email: b.business_email || '', phone: b.phone || '', website: b.website || '', service_locations: (b.service_locations || []).join(', '), address: b.address || '', services: (b.services || []).join(', '), logo_url: b.logo_url || '' })
+    if (b) { setView(v => v === 'onboarding' ? 'dashboard' : v); setBusiness({ business_name: b.business_name || '', industry: b.industry || 'Roofing', business_email: b.business_email || '', phone: b.phone || '', website: b.website || '', service_locations: (b.service_locations || []).join(', '), address: b.address || '', services: (b.services || []).join(', '), logo_url: b.logo_url || '' }) }
     const { data: l } = await supabase.from('leads').select('*').order('created_at', { ascending: false }).limit(50)
     if (l) setLeads(l as Lead[])
     const { data: o } = await supabase.from('website_orders').select('*').order('created_at', { ascending: false }).limit(20)
@@ -333,7 +334,7 @@ export default function App() {
             <p><strong>NiketDigital.ai — Your AI-Powered Business Growth Partner.</strong> We build AI-powered growth tools for US roofing, remodeling, construction and pest control businesses.</p>
             <p>Many contractors are great at their trade but do not have time — or technical knowledge — for websites, ads and follow-ups. NiketDigital.ai brings it together in one simple platform: order a professional AI-built website, generate ad copy and landing pages with the AI Marketing Assistant, create Meta and Google Ads drafts, and track every lead from New to Won in the CRM.</p>
             <p>Our promise is simple: real numbers only, no invented results. Reports come from your saved leads and your connected ad accounts. Campaigns are always created as drafts, paused by default, and nothing is published, and nothing is charged, without your explicit approval.</p>
-            <p>Plans start at $49/month. Website development is priced separately from the monthly subscription, and advertising budgets are billed separately by Meta and Google.</p>
+            <p>Plans start at $59/month. Website development is priced separately from the monthly subscription, and advertising budgets are billed separately by Meta and Google.</p>
           </div>}
           {view === 'privacy' && <div className="mt-4 space-y-3 text-sm leading-relaxed text-slate-700">
             <p><strong>What we collect.</strong> When you create an account we store your email address and password (handled securely by Supabase Auth). When you complete onboarding we store your business profile — business name, industry, contact details, services and service locations. When you use the platform we store the leads, website orders and support tickets you create.</p>
@@ -445,7 +446,7 @@ export default function App() {
     </div>
   )
 
-  if (view === 'onboarding') return shell('Business onboarding', 'Tell us about your business. This creates your workspace — one business per account.', <Onboarding business={business} setBusiness={setBusiness} user={user} onDone={() => { setMsg('Business profile saved.'); setView('dashboard') }} />)
+  if (view === 'onboarding') return shell(business.business_name ? 'Business Profile' : 'Business onboarding', 'Tell us about your business. This creates your workspace — one business per account.', <Onboarding business={business} setBusiness={setBusiness} user={user} onDone={() => { setMsg('Business profile saved.'); setView('dashboard') }} />)
   if (view === 'dashboard') return shell('Dashboard', 'Your business at a glance. Figures below come only from your saved leads and orders — empty means no data yet, not zero performance.',
     <><div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{([['Total leads', stats.leads, 'from-[#0f2447] to-[#274e96]', ICONS.users], ['Won leads', stats.won, 'from-emerald-600 to-emerald-500', ICONS.check], ['Open pipeline', stats.pipeline, 'from-orange-500 to-amber-500', ICONS.chart], ['Open website orders', stats.openOrders, 'from-sky-600 to-sky-500', ICONS.globe]] as const).map(([l, v, grad, icon]) => <div key={l} className={`rounded-2xl bg-gradient-to-br ${grad} p-5 text-white shadow-lg`}><span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/20"><Icon d={icon} cls="h-5 w-5" /></span><p className="mt-3 text-3xl font-black">{v}</p><p className="text-sm font-medium opacity-90">{l}</p></div>)}</div>
     <Card title="Next steps" sub="The fastest path to your first result."><ol className="list-decimal space-y-1 pl-5 text-sm text-slate-700"><li>Finish onboarding and pick a plan in Billing.</li><li>Order a website or generate your first ad copy in the AI Marketing Assistant.</li><li>Connect Meta / Google in Integrations — read-only first, campaigns stay paused until you approve them.</li><li>Add leads in the CRM and follow up.</li></ol></Card>
@@ -845,7 +846,7 @@ function Campaigns({ api }: { api: (p: string, b?: unknown) => Promise<any> }) {
       <form onSubmit={createDraft} className="grid gap-3 sm:grid-cols-2">
         <Input label="Campaign name" value={name} onChange={setName} placeholder="e.g. Roof replacement leads — Dallas" required />
         <label className="block text-sm font-medium text-slate-700">Objective<select value={objective} onChange={e => setObjective(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100">{['Leads', 'Sales', 'Traffic', 'Engagement', 'Awareness'].map(o => <option key={o}>{o}</option>)}</select></label>
-        <Input label="Monthly budget (USD)" type="number" value={budget} onChange={setBudget} placeholder="500" />
+        <Input label={`Monthly budget (${accounts.find(a => a.id === accountId)?.currency || 'USD'})`} type="number" value={budget} onChange={setBudget} placeholder="500" />
         <div className="flex items-end"><Btn type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create paused draft'}</Btn></div>
       </form>
       <p className="mt-3 text-sm text-slate-600">Tip: generate the ad text first in the <strong>AI Marketing Assistant</strong>, then use it when you build the live ad. To make a draft live in Ads Manager today, copy the draft details into Ads Manager and publish there — the in-app live publish is enabled after Meta Marketing API approval.</p>
